@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Secure Vault">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f172a'/%3E%3Ctext x='50' y='72' font-size='60' font-family='Arial' font-weight='bold' fill='%2338bdf8' text-anchor='middle'%3E🔒%3C/text%3E%3C/svg%3E">
+<title>Secure Vault</title>
+<!-- مكتبة التشفير AES-256 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+<style>
+/* ============================================================
+   DESIGN TOKENS (Dark & Secure Theme)
+   ============================================================ */
+:root{
+  --bg:#0f172a; --surface:#1e293b; --surface-2:#334155; --text:#f8fafc; --text-2:#cbd5e1; --muted:#94a3b8; --border:#334155; --border-2:#475569;
+  --primary:#38bdf8; --primary-hover:#0ea5e9; --primary-soft:#0c4a6e;
+  --red:#fb7185; --red-bg:#4c0519; --red-solid:#e11d48;
+  --green:#34d399; --green-bg:#064e3b; --green-solid:#059669;
+  --amber:#fbbf24; --amber-bg:#451a03;
+  --radius:16px; --shadow-sm:0 1px 3px rgba(0,0,0,.3); --shadow:0 4px 6px -1px rgba(0,0,0,.3);
+}
+[data-theme="light"]{
+  --bg:#f8fafc; --surface:#ffffff; --surface-2:#f1f5f9; --text:#0f172a; --text-2:#334155; --muted:#64748b; --border:#e2e8f0; --border-2:#cbd5e1;
+  --primary:#0ea5e9; --primary-hover:#0284c7; --primary-soft:#e0f2fe;
+  --red:#e11d48; --red-bg:#ffe4e6; --red-solid:#e11d48;
+  --green:#059669; --green-bg:#d1fae5; --green-solid:#059669;
+  --amber:#d97706; --amber-bg:#fef3c7;
+  --shadow-sm:0 1px 3px rgba(15,23,42,.05); --shadow:0 4px 6px -1px rgba(15,23,42,.05);
+}
+
+/* ============================================================
+   BASE
+   ============================================================ */
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; min-height:100dvh; overscroll-behavior-y:none; transition:background .3s,color .3s; padding-bottom: 75px;}
+button,input,select,textarea{font-family:inherit;font-size:16px;color:inherit}
+h1,h2,h3,p{margin:0}
+.muted{color:var(--muted)} .small{font-size:13px}
+.app{max-width:680px; margin:0 auto; padding:0 16px calc(24px + env(safe-area-inset-bottom));}
+
+/* Topbar */
+.topbar{position:sticky;top:0;z-index:30; display:flex;align-items:center;justify-content:space-between;gap:10px; padding:calc(12px + env(safe-area-inset-top)) 0 12px; background:color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-bottom:1px solid var(--border);}
+.brand{display:flex;align-items:center;gap:12px;}
+.logo{width:40px;height:40px;border-radius:12px; background:linear-gradient(135deg, var(--primary), #818cf8);color:#fff; display:grid;place-items:center;font-size:20px; box-shadow:0 4px 12px -4px var(--primary);}
+.brand h1{font-size:18px;font-weight:900;letter-spacing:-.02em;}
+.top-actions{display:flex;gap:8px;}
+.icon-btn{width:42px;height:42px;border-radius:12px;border:1px solid var(--border); background:var(--surface);color:var(--text);cursor:pointer; display:grid;place-items:center;font-size:18px; box-shadow:var(--shadow-sm);}
+
+/* Auth Screen */
+.auth-screen{position:fixed;inset:0;z-index:500; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px;}
+.auth-box{width:100%; max-width:400px; background:var(--surface); border:1px solid var(--border); border-radius:24px; padding:32px 24px; box-shadow:0 20px 40px rgba(0,0,0,0.4); text-align:center;}
+.auth-box .icon{font-size:50px; margin-bottom:16px; display:block;}
+.auth-box h2{font-size:24px; font-weight:850; margin-bottom:8px;}
+.auth-box p{font-size:14px; color:var(--muted); margin-bottom:24px; line-height:1.5;}
+.auth-box input{width:100%; padding:16px; border-radius:12px; border:1px solid var(--border); background:var(--surface-2); font-size:18px; text-align:center; margin-bottom:16px; outline:none; letter-spacing:2px;}
+.auth-box input:focus{border-color:var(--primary);}
+.auth-box button{width:100%; padding:16px; border-radius:12px; border:none; background:var(--primary); color:#fff; font-size:16px; font-weight:800; cursor:pointer; transition:transform .1s;}
+.auth-box button:active{transform:scale(.97);}
+
+/* Shared UI */
+.search-bar{display:flex;align-items:center;gap:12px; height:50px;padding:0 16px;margin:16px 0; background:var(--surface); border:1px solid var(--border); border-radius:16px;}
+.search-bar input{flex:1; border:none; background:transparent; font-size:16px; outline:none; color:var(--text);}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px; min-height:46px;padding:0 18px;border-radius:12px; border:1px solid var(--border);background:var(--surface);color:var(--text); font-size:15px;font-weight:750;cursor:pointer;}
+.btn:active{transform:scale(.96);}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:#fff;}
+.btn-red{background:var(--red-solid);border-color:var(--red-solid);color:#fff;}
+.btn-block{width:100%;}
+
+/* Password Cards */
+.pass-card{background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; margin-bottom:12px; display:flex; flex-direction:column; gap:12px; box-shadow:var(--shadow-sm);}
+.pass-header{display:flex; justify-content:space-between; align-items:flex-start;}
+.pass-site{font-size:18px; font-weight:850; color:var(--text); display:flex; align-items:center; gap:8px;}
+.pass-url{font-size:13px; color:var(--primary); text-decoration:none; font-weight:600; display:block; margin-top:4px; word-break:break-all;}
+.pass-actions{display:flex; gap:8px;}
+.pass-field{background:var(--surface-2); border-radius:10px; padding:12px; display:flex; justify-content:space-between; align-items:center;}
+.pass-val{font-family:monospace; font-size:16px; font-weight:700; letter-spacing:1px;}
+.pass-notes{font-size:13px; color:var(--muted); line-height:1.4; margin-top:4px; font-style:italic;}
+
+/* FAB */
+.fab{position:fixed; right:calc(20px + env(safe-area-inset-right)); bottom:calc(24px + env(safe-area-inset-bottom)); width:60px;height:60px;border-radius:50%;border:0;cursor:pointer; background:var(--primary);color:#fff;font-size:30px;font-weight:300; line-height:1;display:grid;place-items:center;z-index:40; box-shadow:0 10px 20px -5px var(--primary);}
+.fab:active{transform:scale(.9);}
+
+/* Modals */
+.overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center; background:rgba(15,23,42,.8); backdrop-filter:blur(4px); animation:fade .2s;}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet{width:100%;max-width:680px;background:var(--surface); border-radius:24px 24px 0 0;padding:12px 20px calc(24px + env(safe-area-inset-bottom)); box-shadow:0 -10px 40px rgba(0,0,0,.5); animation:slideUp .3s; max-height:90dvh;overflow-y:auto;}
+.sheet-handle{width:40px;height:5px;border-radius:99px;background:var(--border-2);margin:4px auto 20px}
+.sheet h2{font-size:20px;font-weight:800;margin-bottom:16px;}
+.field{display:flex;flex-direction:column;gap:8px; margin-bottom:16px;}
+.field label{font-size:13px;font-weight:800;text-transform:uppercase;color:var(--muted);}
+.field input,.field textarea{width:100%;border:1px solid var(--border);border-radius:12px; background:var(--surface-2);padding:14px;font-size:16px; outline:0;}
+.field input:focus,.field textarea:focus{border-color:var(--primary);}
+.form-actions{display:flex;gap:12px;margin-top:8px;}
+.form-actions .btn{flex:1;}
+
+/* History Timeline */
+.history-list{margin-top:16px; border-left:2px solid var(--primary); padding-left:16px; margin-left:8px;}
+.history-item{position:relative; margin-bottom:16px;}
+.history-item::before{content:''; position:absolute; left:-22px; top:4px; width:10px; height:10px; border-radius:50%; background:var(--primary); border:2px solid var(--surface);}
+.history-date{font-size:12px; font-weight:800; color:var(--primary);}
+.history-pass{font-size:14px; font-family:monospace; color:var(--text-2); margin-top:4px; text-decoration:line-through;}
+
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom)); transform:translate(-50%,20px); z-index:200; background:#f8fafc;color:#0f172a; padding:14px 20px;border-radius:14px; font-size:14.5px;font-weight:800; opacity:0;pointer-events:none; transition:opacity .25s,transform .25s; box-shadow:0 10px 20px rgba(0,0,0,0.3);}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<!-- ================= AUTH SCREEN (LOGIN/SETUP) ================= -->
+<div class="auth-screen" id="authScreen">
+  <div class="auth-box">
+    <span class="icon">🔒</span>
+    <h2 id="authTitle">Create Master Password</h2>
+    <p id="authSub">This password will encrypt your vault. <b>If you forget it, your data cannot be recovered.</b></p>
+    
+    <!-- Setup Form -->
+    <div id="setupForm">
+      <input type="password" id="setup-pass" placeholder="Enter Master Password" autocomplete="new-password">
+      <input type="password" id="setup-pass-confirm" placeholder="Confirm Password" autocomplete="new-password">
+      <button onclick="createMasterPassword()">Create Vault</button>
+    </div>
+
+    <!-- Login Form -->
+    <div id="loginForm" hidden>
+      <input type="password" id="login-pass" placeholder="Enter Master Password" autocomplete="current-password">
+      <button onclick="unlockVault()">Unlock Vault</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MAIN APP ================= -->
+<div class="app" id="mainApp" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🔒</div>
+      <div>
+        <h1>Secure Vault</h1>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" onclick="lockVault()" title="Lock Vault">🔒 Lock</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="search-bar">
+      <span>🔍</span>
+      <input id="searchInput" type="search" placeholder="Search sites..." oninput="renderVault()">
+    </div>
+
+    <div id="vault-container"></div>
+  </main>
+</div>
+
+<!-- FAB -->
+<button class="fab" id="fab" onclick="openPassForm()" hidden>＋</button>
+
+<!-- ================= PASSWORD FORM MODAL ================= -->
+<div class="overlay" id="passModal" hidden>
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h2 id="passModalTitle">Add New Password</h2>
+    
+    <div class="field">
+      <label>Site / App Name *</label>
+      <input id="f-site" type="text" placeholder="e.g. Bank of America">
+    </div>
+    <div class="field">
+      <label>URL / Link (Optional)</label>
+      <input id="f-url" type="url" placeholder="e.g. https://bank.com">
+    </div>
+    <div class="field">
+      <label>Password *</label>
+      <div style="display:flex; gap:8px;">
+        <input id="f-pass" type="password" placeholder="••••••••">
+        <button class="btn" type="button" onclick="togglePassVisibility()">👁️</button>
+        <button class="btn" type="button" onclick="generateStrongPass()">🎲</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Notes (Optional)</label>
+      <textarea id="f-notes" rows="3" placeholder="Security questions, PIN, etc..."></textarea>
+    </div>
+    
+    <div class="form-actions">
+      <button class="btn" onclick="document.getElementById('passModal').hidden=true">Cancel</button>
+      <button class="btn btn-primary" onclick="savePassword()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= HISTORY MODAL ================= -->
+<div class="overlay" id="historyModal" hidden>
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h2>🕒 Password History</h2>
+    <p style="font-size:14px; color:var(--muted); margin-bottom:16px;" id="history-site-name"></p>
+    <div id="history-container"></div>
+    <button class="btn btn-block" style="margin-top:20px;" onclick="document.getElementById('historyModal').hidden=true">Close</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const nowISO = () => new Date().toISOString();
+
+// Storage Keys
+const VAULT_KEY = "secure_vault_data";
+const CHECK_KEY = "secure_vault_check";
+
+let vaultData = []; // Decrypted array of objects
+let masterPass = "";
+let editingPassId = null;
+
+/* ---------------------------------------------------------------- AUTHENTICATION */
+function init() {
+  const isSetup = localStorage.getItem(CHECK_KEY);
+  if (isSetup) {
+    $("#authTitle").textContent = "Welcome Back";
+    $("#authSub").textContent = "Enter your Master Password to unlock your vault.";
+    $("#setupForm").hidden = true;
+    $("#loginForm").hidden = false;
+  } else {
+    $("#setupForm").hidden = false;
+    $("#loginForm").hidden = true;
+  }
+}
+
+function createMasterPassword() {
+  const p1 = $("#setup-pass").value;
+  const p2 = $("#setup-pass-confirm").value;
+
+  if (p1.length < 6) { toast("Password must be at least 6 characters."); return; }
+  if (p1 !== p2) { toast("Passwords do not match."); return; }
+
+  masterPass = p1;
+  
+  // Create an empty encrypted vault to verify password later
+  const encrypted = CryptoJS.AES.encrypt(JSON.stringify([]), masterPass).toString();
+  localStorage.setItem(VAULT_KEY, encrypted);
+  localStorage.setItem(CHECK_KEY, "true");
+  
+  unlockApp();
+}
+
+function unlockVault() {
+  const p = $("#login-pass").value;
+  if (!p) { toast("Enter password"); return; }
+  masterPass = p;
+  
+  try {
+    const encrypted = localStorage.getItem(VAULT_KEY);
+    const bytes = CryptoJS.AES.decrypt(encrypted, masterPass);
+    const decryptedStr = bytes.toString(CryptoJS.enc.Utf8);
+    
+    if (!decryptedStr) throw new Error("Wrong password");
+    
+    vaultData = JSON.parse(decryptedStr);
+    unlockApp();
+  } catch (e) {
+    toast("❌ Incorrect Password");
+    $("#login-pass").value = "";
+  }
+}
+
+function lockVault() {
+  vaultData = [];
+  masterPass = "";
+  $("#mainApp").hidden = true;
+  $("#fab").hidden = true;
+  $("#authScreen").hidden = false;
+  $("#login-pass").value = "";
+}
+
+function unlockApp() {
+  $("#authScreen").hidden = true;
+  $("#mainApp").hidden = false;
+  $("#fab").hidden = false;
+  renderVault();
+}
+
+/* ---------------------------------------------------------------- CRYPTO & SAVE */
+function saveVault() {
+  if (!masterPass) return;
+  const encrypted = CryptoJS.AES.encrypt(JSON.stringify(vaultData), masterPass).toString();
+  localStorage.setItem(VAULT_KEY, encrypted);
+}
+
+/* ---------------------------------------------------------------- RENDER VAULT */
+function renderVault() {
+  const q = ($("#searchInput").value || "").toLowerCase();
+  const container = $("#vault-container");
+  
+  let filtered = vaultData;
+  if (q) {
+    filtered = vaultData.filter(v => v.site.toLowerCase().includes(q) || (v.url && v.url.toLowerCase().includes(q)));
+  }
+
+  if (!filtered.length) {
+    container.innerHTML = `<div style="text-align:center; padding:40px; color:var(--muted); font-weight:700;">Vault is empty.<br>Tap (+) to add a password.</div>`;
+    return;
+  }
+
+  // Sort alphabetically
+  filtered.sort((a, b) => a.site.localeCompare(b.site));
+
+  container.innerHTML = filtered.map(v => {
+    const urlHTML = v.url ? `<a href="${v.url.startsWith('http') ? v.url : 'https://'+v.url}" target="_blank" class="pass-url">${v.url}</a>` : "";
+    const notesHTML = v.notes ? `<div class="pass-notes">"${v.notes}"</div>` : "";
+    const historyCount = v.history ? v.history.length : 0;
+
+    return `
+      <div class="pass-card">
+        <div class="pass-header">
+          <div>
+            <div class="pass-site">${v.site}</div>
+            ${urlHTML}
+          </div>
+          <div class="pass-actions">
+            <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="editPass('${v.id}')" title="Edit">✏️</button>
+            <button class="icon-btn" style="width:32px;height:32px;font-size:14px;color:var(--red);" onclick="deletePass('${v.id}')" title="Delete">🗑️</button>
+          </div>
+        </div>
+        
+        <div class="pass-field">
+          <span class="pass-val" id="pass-${v.id}">••••••••</span>
+          <div style="display:flex; gap:8px;">
+            <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="toggleMask('${v.id}', '${v.pass}')">👁️</button>
+            <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="copyToClipboard('${v.pass}')">📋</button>
+          </div>
+        </div>
+        
+        ${notesHTML}
+        
+        ${historyCount > 0 ? `<button class="btn" style="min-height:30px; padding:0 10px; font-size:12px; align-self:flex-start;" onclick="viewHistory('${v.id}')">🕒 History (${historyCount})</button>` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+/* ---------------------------------------------------------------- ACTIONS */
+function toggleMask(id, pass) {
+  const el = $(`#pass-${id}`);
+  if (el.textContent === "••••••••") {
+    el.textContent = pass;
+  } else {
+    el.textContent = "••••••••";
+  }
+}
+
+function copyToClipboard(text) {
+  navigator.clipboard.writeText(text).then(() => {
+    toast("Copied to clipboard 📋");
+  }).catch(() => toast("Failed to copy"));
+}
+
+function deletePass(id) {
+  if (confirm("Are you sure you want to delete this password?")) {
+    vaultData = vaultData.filter(v => v.id !== id);
+    saveVault();
+    renderVault();
+    toast("Deleted 🗑️");
+  }
+}
+
+function openPassForm() {
+  editingPassId = null;
+  $("#passModalTitle").textContent = "Add New Password";
+  $("#f-site").value = "";
+  $("#f-url").value = "";
+  $("#f-pass").value = "";
+  $("#f-notes").value = "";
+  $("#passModal").hidden = false;
+}
+
+function editPass(id) {
+  const v = vaultData.find(x => x.id === id);
+  if (!v) return;
+  editingPassId = id;
+  $("#passModalTitle").textContent = "Edit Password";
+  $("#f-site").value = v.site;
+  $("#f-url").value = v.url || "";
+  $("#f-pass").value = v.pass;
+  $("#f-notes").value = v.notes || "";
+  $("#passModal").hidden = false;
+}
+
+function savePassword() {
+  const site = $("#f-site").value.trim();
+  const url = $("#f-url").value.trim();
+  const pass = $("#f-pass").value.trim();
+  const notes = $("#f-notes").value.trim();
+
+  if (!site || !pass) { toast("Site name and password are required."); return; }
+
+  if (editingPassId) {
+    // Edit mode
+    const v = vaultData.find(x => x.id === editingPassId);
+    if (v.pass !== pass) {
+      // Password changed! Add to history
+      if (!v.history) v.history = [];
+      v.history.push({ date: nowISO(), oldPass: v.pass });
+    }
+    v.site = site;
+    v.url = url;
+    v.pass = pass;
+    v.notes = notes;
+    toast("Updated ✅");
+  } else {
+    // Add mode
+    vaultData.push({ id: uid(), site, url, pass, notes, history: [] });
+    toast("Saved ✅");
+  }
+
+  saveVault();
+  $("#passModal").hidden = true;
+  renderVault();
+}
+
+/* ---------------------------------------------------------------- HELPERS */
+function togglePassVisibility() {
+  const input = $("#f-pass");
+  input.type = input.type === "password" ? "text" : "password";
+}
+
+function generateStrongPass() {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+";
+  let pass = "";
+  for (let i = 0; i < 16; i++) pass += chars.charAt(Math.floor(Math.random() * chars.length));
+  $("#f-pass").value = pass;
+  $("#f-pass").type = "text";
+  toast("Strong password generated 🎲");
+}
+
+function viewHistory(id) {
+  const v = vaultData.find(x => x.id === id);
+  if (!v || !v.history || !v.history.length) return;
+  
+  $("#history-site-name").textContent = v.site;
+  const container = $("#history-container");
+  
+  // Sort newest first
+  const sorted = [...v.history].sort((a,b) => new Date(b.date) - new Date(a.date));
+  
+  container.innerHTML = `<div class="history-list">` + sorted.map(h => {
+    const d = new Date(h.date);
+    const dateStr = d.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return `
+      <div class="history-item">
+        <div class="history-date">${dateStr}</div>
+        <div class="history-pass">${h.oldPass}</div>
+      </div>
+    `;
+  }).join("") + `</div>`;
+  
+  $("#historyModal").hidden = false;
+}
+
+let toastTimer = null;
+function toast(message) { 
+  const el = $("#toast"); el.textContent = message; el.hidden = false; 
+  requestAnimationFrame(() => el.classList.add("show")); clearTimeout(toastTimer); 
+  toastTimer = setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.hidden = true, 250); }, 2500); 
+}
+
+// Start
+init();
+</script>
+</body>
+</html>
